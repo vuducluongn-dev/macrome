@@ -31,10 +31,10 @@ public final class ZComboMacroClient implements ClientModInitializer {
     private int delayMs = 50;
     private int step = -1;
     private int ticksUntilNext;
-    private boolean pressedThisStep;
+    private InputConstants.Key heldKey;
 
-    // Each entry is one press in the requested sequence: Z, RMB, X, RMB, Q, RMB.
-    private final InputConstants.Key[] sequence = { KEY_Z, MOUSE_RIGHT, KEY_X, MOUSE_RIGHT, KEY_Q, MOUSE_RIGHT };
+    // Each entry is one press in the requested sequence: Z, RMB, X, RMB, RMB, Q, RMB.
+    private final InputConstants.Key[] sequence = { KEY_Z, MOUSE_RIGHT, KEY_X, MOUSE_RIGHT, MOUSE_RIGHT, KEY_Q, MOUSE_RIGHT };
 
     @Override
     public void onInitializeClient() {
@@ -52,41 +52,35 @@ public final class ZComboMacroClient implements ClientModInitializer {
     }
 
     private void tick(Minecraft client) {
-        while (slowerKey.consumeClick()) setDelay(client, Math.min(1000, delayMs + 10));
-        while (fasterKey.consumeClick()) setDelay(client, Math.max(10, delayMs - 10));
+        while (slowerKey.consumeClick()) setDelay(client, Math.min(1000, delayMs + 50));
+        while (fasterKey.consumeClick()) setDelay(client, Math.max(50, delayMs - 50));
 
         if (activateKey.consumeClick() && step < 0) {
             step = 0;
             ticksUntilNext = 0;
-            pressedThisStep = false;
             show(client, "Z Combo Macro: started");
         }
 
         if (step < 0) return;
+        if (heldKey != null) {
+            KeyMapping.set(heldKey, false);
+            heldKey = null;
+        }
         if (ticksUntilNext > 0) {
             ticksUntilNext--;
             return;
         }
-
-        if (!pressedThisStep) {
-            InputConstants.Key key = sequence[step];
-            KeyMapping.set(key, true);
-            KeyMapping.click(key);
-            pressedThisStep = true;
-            // Hold for one game tick, then release before advancing.
-            ticksUntilNext = 1;
-        } else {
-            KeyMapping.set(sequence[step], false);
-            pressedThisStep = false;
-            step++;
-            if (step >= sequence.length) {
-                step = -1;
-                show(client, "Z Combo Macro: complete");
-            } else {
-                // Minecraft runs at 20 ticks/second; delay is rounded up to whole ticks.
-                ticksUntilNext = Math.max(0, (int) Math.ceil(delayMs / 50.0) - 1);
-            }
+        if (step >= sequence.length) {
+            step = -1;
+            show(client, "Z Combo Macro: complete");
+            return;
         }
+
+        // One press per game tick (50 ms).
+        heldKey = sequence[step++];
+        KeyMapping.set(heldKey, true);
+        KeyMapping.click(heldKey);
+        ticksUntilNext = Math.max(0, (int) Math.ceil(delayMs / 50.0) - 1);
     }
 
     private void setDelay(Minecraft client, int value) {
@@ -105,7 +99,7 @@ public final class ZComboMacroClient implements ClientModInitializer {
             if (Files.exists(CONFIG)) {
                 Properties properties = new Properties();
                 try (InputStream in = Files.newInputStream(CONFIG)) { properties.load(in); }
-                delayMs = Math.max(10, Math.min(1000, Integer.parseInt(properties.getProperty("delay_ms", "50"))));
+                delayMs = Math.max(50, Math.min(1000, Integer.parseInt(properties.getProperty("delay_ms", "50"))));
             }
         } catch (Exception ignored) { delayMs = 50; }
     }
