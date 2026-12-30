@@ -20,4 +20,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: z-combo-macro
-          path: ZComboMacro/build/libs/macro.jar
+          path: ZComboMacro/build/libs/*.jar
